@@ -12,6 +12,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.S411412696">
         <activity
+            android:screenOrientation="sensorLandscape"
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
