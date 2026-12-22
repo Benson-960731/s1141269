@@ -8,13 +8,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,10 +49,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+data class AnimalInfo(
+    val key: String,
+    val resId: Int,
+    val description: String,
+    val instructionText: String
+)
+
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
 
     val context = LocalContext.current
+
+    val animalList = remember {
+        listOf(
+            AnimalInfo("fish", R.drawable.fish, "幸福魚", "請畫出 幸福魚 (fish)"),
+            AnimalInfo("sheep", R.drawable.sheep, "喜樂羊", "請畫出 喜樂羊 (sheep)"),
+            AnimalInfo("dove", R.drawable.dove, "平安鴿", "請畫出 平安鴿 (dove)")
+        )
+    }
+
+    var selectedAnimalKey by remember { mutableStateOf("fish") }
+
+    val currentInstruction = remember(selectedAnimalKey) {
+        animalList.find { it.key == selectedAnimalKey }?.instructionText ?: "請畫出 幸福魚 (fish)"
+    }
 
     Row(
         modifier = modifier
@@ -83,36 +107,24 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Image(
-                painter = painterResource(R.drawable.fish),
-                contentDescription = "幸福魚",
-                modifier = Modifier
-                    .size(145.dp)
-                    .align(Alignment.CenterHorizontally),
-                contentScale = ContentScale.Fit
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Image(
-                painter = painterResource(R.drawable.sheep),
-                contentDescription = "喜樂羊",
-                modifier = Modifier
-                    .size(145.dp)
-                    .align(Alignment.CenterHorizontally),
-                contentScale = ContentScale.Fit
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Image(
-                painter = painterResource(R.drawable.dove),
-                contentDescription = "平安鴿",
-                modifier = Modifier
-                    .size(145.dp)
-                    .align(Alignment.CenterHorizontally),
-                contentScale = ContentScale.Fit
-            )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(animalList) { animal ->
+                    Image(
+                        painter = painterResource(animal.resId),
+                        contentDescription = animal.description,
+                        modifier = Modifier
+                            .size(145.dp)
+                            .clickable {
+                                selectedAnimalKey = animal.key
+                            },
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -167,7 +179,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "請在畫布塗鴉，再按「辨識」",
+                    text = currentInstruction,
                     fontSize = 17.sp
                 )
             }
