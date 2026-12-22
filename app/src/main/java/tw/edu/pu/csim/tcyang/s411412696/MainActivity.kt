@@ -1,32 +1,42 @@
 package tw.edu.pu.csim.tcyang.s411412696
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import tw.edu.pu.csim.tcyang.s411412696.ui.theme.S411412696Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
             S411412696Theme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(
+                    modifier = Modifier.fillMaxSize()
+                ) { innerPadding ->
                     ExamScreen(
                         modifier = Modifier.padding(innerPadding)
                     )
@@ -38,20 +48,152 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text("林宥澄")
 
-        Spacer(modifier = Modifier.height(20.dp))
+    val context = LocalContext.current
 
-        Image(
-            painter = painterResource(id = R.drawable.sheep),
-            contentDescription = "sheep",
-            modifier = Modifier.size(150.dp)
-        )
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFFFFAFF))
+            .padding(12.dp)
+    ) {
+
+        // 左側：動物區域 (約 25% 寬度)
+        Column(
+            modifier = Modifier
+                .weight(0.25f)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.Start
+        ) {
+
+            Text(
+                text = "動物塗鴉 (林宥澄)",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "上下捲動，點選動物",
+                fontSize = 13.sp,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Image(
+                painter = painterResource(R.drawable.fish),
+                contentDescription = "幸福魚",
+                modifier = Modifier
+                    .size(145.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentScale = ContentScale.Fit
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Image(
+                painter = painterResource(R.drawable.sheep),
+                contentDescription = "喜樂羊",
+                modifier = Modifier
+                    .size(145.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentScale = ContentScale.Fit
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Image(
+                painter = painterResource(R.drawable.dove),
+                contentDescription = "平安鴿",
+                modifier = Modifier
+                    .size(145.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentScale = ContentScale.Fit
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        // 右側：按鈕及畫布 (約 75% 寬度)
+        Column(
+            modifier = Modifier
+                .weight(0.75f)
+                .fillMaxHeight()
+        ) {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+
+                Button(
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            "第五題將加入辨識功能",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(30.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF66508D)
+                    )
+                ) {
+                    Text("辨識", fontSize = 18.sp)
+                }
+
+                Button(
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            "第四題將加入清除功能",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(30.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF66508D)
+                    )
+                ) {
+                    Text("清除", fontSize = 18.sp)
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = "請在畫布塗鴉，再按「辨識」",
+                    fontSize = 17.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Canvas 畫布區域
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .border(
+                        width = 3.dp,
+                        color = Color.Blue
+                    )
+                    .background(Color.White)
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(
+    showBackground = true,
+    widthDp = 900,
+    heightDp = 450
+)
 @Composable
 fun ExamScreenPreview() {
     S411412696Theme {
