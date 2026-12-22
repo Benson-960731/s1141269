@@ -42,7 +42,6 @@ import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
-import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
 import com.google.mlkit.vision.digitalink.recognition.Ink
 import tw.edu.pu.csim.tcyang.s411412696.ui.theme.S411412696Theme
@@ -86,16 +85,16 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
     val animalList = remember {
         listOf(
-            AnimalInfo("fish", R.drawable.fish, "幸福魚", "請畫出 幸福魚 (fish)"),
-            AnimalInfo("sheep", R.drawable.sheep, "喜樂羊", "請畫出 喜樂羊 (sheep)"),
-            AnimalInfo("dove", R.drawable.dove, "平安鴿", "請畫出 平安鴿 (dove)")
+            AnimalInfo("fish", R.drawable.fish, "幸福魚", "請畫出 幸福魚（fish）"),
+            AnimalInfo("sheep", R.drawable.sheep, "喜樂羊", "請畫出 喜樂羊（sheep）"),
+            AnimalInfo("dove", R.drawable.dove, "平安鴿", "請畫出 平安鴿（dove）")
         )
     }
 
     var selectedAnimalKey by remember { mutableStateOf("fish") }
 
     val currentInstruction = remember(selectedAnimalKey) {
-        animalList.find { it.key == selectedAnimalKey }?.instructionText ?: "請畫出 幸福魚 (fish)"
+        animalList.find { it.key == selectedAnimalKey }?.instructionText ?: "請畫出 幸福魚（fish）"
     }
 
     // Visual strokes for drawing canvas
@@ -193,7 +192,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
         ) {
 
             Text(
-                text = "動物塗鴉 (林宥澄)",
+                text = "動物塗鴉（林宥澄）",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -202,8 +201,8 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "上下捲動，點選動物",
-                fontSize = 13.sp,
+                text = currentInstruction,
+                fontSize = 14.sp,
                 maxLines = 1
             )
 
@@ -326,10 +325,21 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Text(
-                    text = recognitionResultText ?: currentInstruction,
-                    fontSize = 17.sp
-                )
+                Column(
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "請在畫布塗鴉，再按辨識",
+                        fontSize = 15.sp
+                    )
+                    if (recognitionResultText != null) {
+                        Text(
+                            text = recognitionResultText!!,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
