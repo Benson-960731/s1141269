@@ -37,6 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
+import com.google.mlkit.vision.digitalink.recognition.Ink
 import tw.edu.pu.csim.tcyang.s411412696.ui.theme.S411412696Theme
 
 class MainActivity : ComponentActivity() {
@@ -65,6 +73,12 @@ data class AnimalInfo(
     val instructionText: String
 )
 
+data class StrokePoint(
+    val x: Float,
+    val y: Float,
+    val timestamp: Long
+)
+
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
 
@@ -84,8 +98,84 @@ fun ExamScreen(modifier: Modifier = Modifier) {
         animalList.find { it.key == selectedAnimalKey }?.instructionText ?: "請畫出 幸福魚 (fish)"
     }
 
-    val strokes = remember { mutableStateListOf<List<Offset>>() }
-    var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    // Visual strokes for drawing canvas
+    val visualStrokes = remember { mutableStateListOf<List<Offset>>() }
+    var currentVisualStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
+
+    // ML Kit Ink points with timestamps
+    val inkStrokes = remember { mutableStateListOf<List<StrokePoint>>() }
+    var currentInkStroke by remember { mutableStateOf<List<StrokePoint>>(emptyList()) }
+
+    // ML Kit Digital Ink Recognition states
+    var isModelReady by remember { mutableStateOf(false) }
+    var isRecognizing by remember { mutableStateOf(false) }
+    var recognitionResultText by remember { mutableStateOf<String?>(null) }
+
+    // Initialize ML Kit Recognizer with zxx-Zsym-x-autodraw model
+    val modelIdentifier = remember {
+        try {
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag("zxx-Zsym-x-autodraw")
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    val model = remember(modelIdentifier) {
+        modelIdentifier?.let {
+            DigitalInkRecognitionModel.builder(it).build()
+        }
+    }
+
+    val recognizer = remember(model, context) {
+        model?.let {
+            try {
+                DigitalInkRecognition.getClient(
+                    DigitalInkRecognizerOptions.builder(it).build()
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    DisposableEffect(recognizer) {
+        onDispose {
+            recognizer?.close()
+        }
+    }
+
+    // Download/Check ML Kit Model
+    val remoteModelManager = remember(context) {
+        try {
+            RemoteModelManager.getInstance()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    LaunchedEffect(model, remoteModelManager) {
+        if (remoteModelManager == null || model == null) {
+            isModelReady = true
+            return@LaunchedEffect
+        }
+        remoteModelManager.isModelDownloaded(model)
+            .addOnSuccessListener { downloaded ->
+                if (downloaded) {
+                    isModelReady = true
+                } else {
+                    remoteModelManager.download(model, DownloadConditions.Builder().build())
+                        .addOnSuccessListener {
+                            isModelReady = true
+                        }
+                        .addOnFailureListener {
+                            isModelReady = false
+                        }
+                }
+            }
+            .addOnFailureListener {
+                isModelReady = false
+            }
+    }
 
     Row(
         modifier = modifier
@@ -132,6 +222,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                             .size(145.dp)
                             .clickable {
                                 selectedAnimalKey = animal.key
+                                recognitionResultText = null
                             },
                         contentScale = ContentScale.Fit
                     )
@@ -158,12 +249,57 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
                 Button(
                     onClick = {
-                        Toast.makeText(
-                            context,
-                            "第五題將加入辨識功能",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (!isModelReady) {
+                            Toast.makeText(context, "模型正在準備中，請稍後", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (inkStrokes.isEmpty() && currentInkStroke.isEmpty()) {
+                            Toast.makeText(context, "請先在畫布上塗鴉", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (isRecognizing || recognizer == null) return@Button
+
+                        isRecognizing = true
+
+                        // Build ML Kit Ink object from collected strokes
+                        val inkBuilder = Ink.builder()
+                        for (strokePts in inkStrokes) {
+                            if (strokePts.isEmpty()) continue
+                            val strokeBuilder = Ink.Stroke.builder()
+                            for (pt in strokePts) {
+                                strokeBuilder.addPoint(Ink.Point.create(pt.x, pt.y, pt.timestamp))
+                            }
+                            inkBuilder.addStroke(strokeBuilder.build())
+                        }
+                        val ink = inkBuilder.build()
+
+                        recognizer.recognize(ink)
+                            .addOnSuccessListener { result ->
+                                isRecognizing = false
+                                val candidates = result.candidates
+                                if (candidates.isNotEmpty()) {
+                                    val recognizedText = candidates[0].text.lowercase().trim()
+                                    val expectedEnglish = when (selectedAnimalKey) {
+                                        "fish" -> "fish"
+                                        "sheep" -> "sheep"
+                                        "dove" -> "dove"
+                                        else -> "fish"
+                                    }
+                                    if (recognizedText == expectedEnglish) {
+                                        recognitionResultText = "辨識結果: $recognizedText，答對了！"
+                                    } else {
+                                        recognitionResultText = "辨識結果: $recognizedText，與題目不符！"
+                                    }
+                                } else {
+                                    recognitionResultText = "辨識失敗，未找到相符圖像"
+                                }
+                            }
+                            .addOnFailureListener { e ->
+                                isRecognizing = false
+                                recognitionResultText = "辨識失敗: ${e.localizedMessage}"
+                            }
                     },
+                    enabled = isModelReady && !isRecognizing,
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF66508D)
@@ -174,8 +310,11 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
                 Button(
                     onClick = {
-                        strokes.clear()
-                        currentStroke = emptyList()
+                        visualStrokes.clear()
+                        currentVisualStroke = emptyList()
+                        inkStrokes.clear()
+                        currentInkStroke = emptyList()
+                        recognitionResultText = null
                     },
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -188,7 +327,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = currentInstruction,
+                    text = recognitionResultText ?: currentInstruction,
                     fontSize = 17.sp
                 )
             }
@@ -213,33 +352,41 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    currentStroke = listOf(offset)
+                                    val now = System.currentTimeMillis()
+                                    currentVisualStroke = listOf(offset)
+                                    currentInkStroke = listOf(StrokePoint(offset.x, offset.y, now))
                                 },
                                 onDrag = { change, _ ->
-                                    currentStroke = currentStroke + change.position
+                                    val now = System.currentTimeMillis()
+                                    currentVisualStroke = currentVisualStroke + change.position
+                                    currentInkStroke = currentInkStroke + StrokePoint(change.position.x, change.position.y, now)
                                 },
                                 onDragEnd = {
-                                    if (currentStroke.isNotEmpty()) {
-                                        strokes.add(currentStroke)
-                                        currentStroke = emptyList()
+                                    if (currentVisualStroke.isNotEmpty()) {
+                                        visualStrokes.add(currentVisualStroke)
+                                        inkStrokes.add(currentInkStroke)
+                                        currentVisualStroke = emptyList()
+                                        currentInkStroke = emptyList()
                                     }
                                 },
                                 onDragCancel = {
-                                    if (currentStroke.isNotEmpty()) {
-                                        strokes.add(currentStroke)
-                                        currentStroke = emptyList()
+                                    if (currentVisualStroke.isNotEmpty()) {
+                                        visualStrokes.add(currentVisualStroke)
+                                        inkStrokes.add(currentInkStroke)
+                                        currentVisualStroke = emptyList()
+                                        currentInkStroke = emptyList()
                                     }
                                 }
                             )
                         }
                 ) {
-                    strokes.forEach { stroke ->
+                    visualStrokes.forEach { stroke ->
                         drawStroke(stroke)
                     }
-                    drawStroke(currentStroke)
+                    drawStroke(currentVisualStroke)
                 }
 
-                if (strokes.isEmpty() && currentStroke.isEmpty()) {
+                if (visualStrokes.isEmpty() && currentVisualStroke.isEmpty()) {
                     Text(
                         text = "請在畫布塗鴉，再按「辨識」",
                         fontSize = 18.sp,
