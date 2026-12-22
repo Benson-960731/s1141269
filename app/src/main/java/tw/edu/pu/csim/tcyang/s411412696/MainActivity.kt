@@ -5,10 +5,12 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,7 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -74,6 +83,9 @@ fun ExamScreen(modifier: Modifier = Modifier) {
     val currentInstruction = remember(selectedAnimalKey) {
         animalList.find { it.key == selectedAnimalKey }?.instructionText ?: "請畫出 幸福魚 (fish)"
     }
+
+    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
 
     Row(
         modifier = modifier
@@ -162,11 +174,8 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
                 Button(
                     onClick = {
-                        Toast.makeText(
-                            context,
-                            "第四題將加入清除功能",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        strokes.clear()
+                        currentStroke = emptyList()
                     },
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -195,9 +204,77 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                         width = 3.dp,
                         color = Color.Blue
                     )
-                    .background(Color.White)
-            )
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    currentStroke = listOf(offset)
+                                },
+                                onDrag = { change, _ ->
+                                    currentStroke = currentStroke + change.position
+                                },
+                                onDragEnd = {
+                                    if (currentStroke.isNotEmpty()) {
+                                        strokes.add(currentStroke)
+                                        currentStroke = emptyList()
+                                    }
+                                },
+                                onDragCancel = {
+                                    if (currentStroke.isNotEmpty()) {
+                                        strokes.add(currentStroke)
+                                        currentStroke = emptyList()
+                                    }
+                                }
+                            )
+                        }
+                ) {
+                    strokes.forEach { stroke ->
+                        drawStroke(stroke)
+                    }
+                    drawStroke(currentStroke)
+                }
+
+                if (strokes.isEmpty() && currentStroke.isEmpty()) {
+                    Text(
+                        text = "請在畫布塗鴉，再按「辨識」",
+                        fontSize = 18.sp,
+                        color = Color.Gray
+                    )
+                }
+            }
         }
+    }
+}
+
+private fun DrawScope.drawStroke(stroke: List<Offset>) {
+    if (stroke.isEmpty()) return
+    if (stroke.size == 1) {
+        drawCircle(
+            color = Color.Black,
+            radius = 3.dp.toPx(),
+            center = stroke[0]
+        )
+    } else {
+        val path = Path().apply {
+            moveTo(stroke[0].x, stroke[0].y)
+            for (i in 1 until stroke.size) {
+                lineTo(stroke[i].x, stroke[i].y)
+            }
+        }
+        drawPath(
+            path = path,
+            color = Color.Black,
+            style = Stroke(
+                width = 6.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
     }
 }
 
